@@ -2,6 +2,7 @@
 
 ### Unreleased
 
+- Add `doc.blendMode()`, which sets how what is drawn next mixes with what is below it, such as `multiply` for a scanned stamp or signature over text
 - Fix empty streams dropping `stream`/`endstream` and producing invalid PDF objects. An uncompressed 0-byte stream (such as an empty file attached with `compress: false`, including with RC4 encryption or `objectStreams: true`) wrote `/Length 0` with no `stream`/`endstream`, so viewers like pdf.js rejected the attachment, and `PDFReference.end('')` (such as an empty tiling pattern stream) skipped writing a stream altogether
 - Fix wrapping, alignment and justification of text with `horizontalScaling`
 - Fix `lineGap: 0` in the text options being ignored after `doc.lineGap()`. `text()` and `heightOfString()` used the document line gap instead, while `boundsOfString()` already returned the height without it

@@ -112,4 +112,84 @@ describe('color', function () {
         '>>]',
     ]);
   });
+
+  describe('blendMode', () => {
+    let doc;
+
+    beforeEach(() => {
+      doc = new PDFDocument({ compress: false });
+    });
+
+    test.each([
+      ['normal', 'Normal'],
+      ['multiply', 'Multiply'],
+      ['screen', 'Screen'],
+      ['overlay', 'Overlay'],
+      ['darken', 'Darken'],
+      ['lighten', 'Lighten'],
+      ['color-dodge', 'ColorDodge'],
+      ['color-burn', 'ColorBurn'],
+      ['hard-light', 'HardLight'],
+      ['soft-light', 'SoftLight'],
+      ['difference', 'Difference'],
+      ['exclusion', 'Exclusion'],
+      ['hue', 'Hue'],
+      ['saturation', 'Saturation'],
+      ['color', 'Color'],
+      ['luminosity', 'Luminosity'],
+    ])('map %s to /%s', (mode, name) => {
+      doc.blendMode(mode);
+      const entry = doc.page.ext_gstates[`Bm${name}`];
+      expect(entry.data).toEqual({ Type: 'ExtGState', BM: name });
+    });
+
+    test('write one ExtGState per mode and list it on each page that uses it', () => {
+      const data = logData(doc);
+      doc.blendMode('multiply').blendMode('screen');
+      const { BmMultiply, BmScreen } = doc.page.ext_gstates;
+      doc.blendMode('multiply');
+      expect(doc.page.ext_gstates).toEqual({ BmMultiply, BmScreen });
+
+      doc.addPage().blendMode('multiply');
+      expect(doc.page.ext_gstates).toEqual({ BmMultiply });
+      doc.addPage();
+      expect(doc.page.ext_gstates).toEqual({});
+      doc.end();
+
+      const pdf = data.join('\n');
+      expect(pdf.match(/\/BM \/Multiply/g)).toHaveLength(1);
+      expect(pdf.match(/\/BM \/Screen/g)).toHaveLength(1);
+      expect(pdf.match(/\/BmMultiply gs/g)).toHaveLength(3);
+      expect(pdf.match(/\/BmScreen gs/g)).toHaveLength(1);
+    });
+
+    test('write the graphics state operator before the content it affects', () => {
+      const data = logData(doc);
+      doc.save().blendMode('multiply').rect(0, 0, 10, 10).fill('red').restore();
+      doc.end();
+
+      const pdf = data.join('\n');
+      expect(pdf).toMatch(/q\n\/BmMultiply gs\n/);
+      expect(pdf).toMatch(/0 0 10 10 re/);
+      expect(pdf).toMatch(/Q\n/);
+    });
+
+    test('keep the opacity', () => {
+      doc.fillOpacity(0.5).blendMode('multiply');
+      expect(Object.keys(doc.page.ext_gstates)).toEqual(['Gs1', 'BmMultiply']);
+    });
+
+    test('return the document for chaining', () => {
+      expect(doc.blendMode('multiply')).toBe(doc);
+    });
+
+    test.each(['Multiply', 'toString', 'constructor', undefined, null])(
+      'reject mode %j',
+      (mode) => {
+        expect(() => doc.blendMode(mode)).toThrow(
+          /blendMode\(.*\) invalid, must be one of normal, multiply/,
+        );
+      },
+    );
+  });
 });
